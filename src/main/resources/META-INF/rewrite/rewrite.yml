@@ -1,0 +1,8 @@
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: com.ing.sandbox.openrewrite.ResponseEntityGetStatusCodeValueMigration
+displayName: Migrate ResponseEntity.getStatusCodeValue() to getStatusCode().value()
+description: >-
+  Migrate usages of ResponseEntity.getStatusCodeValue() to getStatusCode().value(). This is required to as getStatusCodeValue() is deprecated
+recipeList:
+  - com.ing.sandbox.openrewrite.ResponseEntityGetStatusCodeValueRecipe
