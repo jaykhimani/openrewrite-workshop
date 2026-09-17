@@ -13,33 +13,15 @@ public class LstTest {
                 package com.example.service;
                 
                 import org.springframework.stereotype.Service;
-                import org.springframework.beans.factory.annotation.Autowired;
-                
-                import java.util.List;
-                import java.util.Optional;
                 
                 @Service
                 public class OrderService {
-                
                     // Order repository deals with order data source
                     private final OrderRepository repository;
                 
-                    @Autowired
-                    public OrderService(OrderRepository repository) {
-                        this.repository = repository;
-                    }
-                
-                    public List<Order> findAll() {
-                        return repository.findAll();
-                    }
-                
-                    public Optional<Order> findById(Long id) {
+                    public Boolean orderExists(Long id) {
                         // fetch order by id by invoking repository
-                        return repository.findById(id);
-                    }
-                
-                    public Order save(Order order) {
-                        return repository.save(order);
+                        return repository.orderExists(id);
                     }
                 }
                 """);

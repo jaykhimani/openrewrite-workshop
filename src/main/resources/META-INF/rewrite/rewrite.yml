@@ -6,3 +6,44 @@ description: >-
   Migrate usages of ResponseEntity.getStatusCodeValue() to getStatusCode().value(). This is required to as getStatusCodeValue() is deprecated
 recipeList:
   - com.ing.sandbox.openrewrite.ResponseEntityGetStatusCodeValueRecipe
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: com.ing.openrewrite.UpgradeJava21PipelineConfig
+displayName: Upgrade Java 21 Pipeline Configuration
+description: Updates Azure DevOps pipeline files to use Java 21 (enforcedJdkVersion, dockerImageVersion, versionSpec)
+recipeList:
+  # Update enforcedJdkVersion from 17 to 21
+  - org.openrewrite.yaml.ChangeValue:
+      filePattern: "**/azure-pipeline.yml"
+      keyPath: "$..enforcedJdkVersion"
+      value: "21"
+
+  # Update dockerImageVersion from openjdk17 to openjdk21
+  - org.openrewrite.yaml.ChangeValue:
+      filePattern: "**/azure-pipeline.yml"
+      keyPath: "$..dockerImageVersion"
+      value: "release.ww.bi.6.0.1/standalone-java/rhel9-micro/openjdk21"
+
+  # Update versionSpec from 17 to 21 (if exists)
+  - org.openrewrite.yaml.ChangeValue:
+      filePattern: "**.azure-pipeline.yml"
+      keyPath: "$.steps[*].inputs.versionSpec"
+      value: "21"
+
+  # Update enforcedJdkVersion from 17 to 21
+  - org.openrewrite.yaml.ChangeValue:
+      filePattern: "**/vars.yml"
+      keyPath: "$.enforcedJdkVersion"
+      value: "21"
+
+  # Update dockerImageVersion from openjdk17 to openjdk21
+  - org.openrewrite.yaml.ChangeValue:
+      filePattern: "**/vars.yml"
+      keyPath: "$.dockerImageVersion"
+      value: "release.ww.bi.6.0.1/standalone-java/rhel9-micro/openjdk21"
+
+  # Update versionSpec from 17 to 21 (if exists)
+  - org.openrewrite.yaml.ChangeValue:
+      filePattern: "**.vars.yml"
+      keyPath: "$.versionSpec"
+      value: "21"

@@ -1,0 +1,34 @@
+variables:
+  purposeId: 'P00990'
+  applicationName: 'RequestPointOfSalesService'
+  squad: 'AwesomePossums'
+
+  dockerImageVersion: "release.ww.bi.6.0.1/standalone-java/rhel9-micro/openjdk21"
+  jdkVersion: '21'
+
+  webModuleName: 'web'
+  confModuleName: 'conf'
+
+  coverageDirectory: 'web'
+  targetConfigurationDirectory: 'conf/target'
+
+  azureKeyVault-tst: 'INGOneP00990KvT'
+  azureKeyVault-acc: 'INGOneP00990KvA'
+  azureKeyVault-prd: 'INGOneP00990KvP'
+  azureSubscriptionNonProd: 'P00990-Federated-NonProd'
+  azureSubscriptionProd: 'P00990-Federated-Prod'
+
+  incomingFeed: 'P00990-incoming-maven-ing'
+
+  targetACR: 'P00990-InsightOut-ACR-write'
+  targetRepository: 'p00990insightout.azurecr.io'
+
+  prismaAzureSC: 'P00990-Prisma-Prisma-NONPROD'
+  prismaWhitelist: './azure/whitelist_prisma.yaml'
+
+  serviceConnection.tst.dcr: 'P00990-rps-tst.api.cluster0046.non-prod.ichp.ing.net'
+  serviceConnection.tst.wpr: 'P00990-rps-tst.api.cluster0047.non-prod.ichp.ing.net'
+  serviceConnection.acc.dcr: 'P00990-rps-acc.api.cluster0046.non-prod.ichp.ing.net'
+  serviceConnection.acc.wpr: 'P00990-rps-acc.api.cluster0047.non-prod.ichp.ing.net'
+  serviceConnection.prd.dcr: 'P00990-rps-prd.api.cluster0048.prod.ichp.ing.net'
+  serviceConnection.prd.wpr: 'P00990-rps-prd.api.cluster0049.prod.ichp.ing.net'

@@ -1,0 +1,261 @@
+---
+name: $(Date:yyyyMMdd).$(Rev:r)
+
+trigger:
+  branches:
+    include:
+      - develop
+
+resources:
+  repositories:
+    - repository: tp
+      type: git
+      name: IngOne/P02670-1es-templates
+      # find the latest tag here: https://dev.azure.com/IngEurCDaaS01/IngOne/_git/P02670-1es-templates/tags
+      ref: refs/tags/ww.10.8.0
+    - repository: kr-int
+      type: git
+      name: IngOne/P02670-kingsroad-integrations
+      ref: main
+
+# Kingsroad onboarding repo: https://dev.azure.com/INGCDaaS/IngOne/_git/P02670-kingsroad-onboarding
+# TODO: Change these variables below to your project.
+variables:
+  - template: vars.yml
+
+parameters:
+  - { name: specific_build, type: string, default: 'none', displayName: 'BuildID of an older build pipeline' }
+  - { name: changeNumber,   type: string, default: 'none', displayName: 'ServiceNow approved change for PRD deployments'}
+
+  # this parameter is used to define what action user wants to take on a deployment
+  - name: action
+    displayName: 'Deploy/Delete the app OR cleanup namespace'
+    type: string
+    default: build
+    values:
+      - build
+      - deploy
+      - delete
+      - wipe_all
+      - rescale
+      - rollback
+      - restart
+      - helmrollback
+
+  - name: deploymentStrategy
+    displayName: Strategy for deploy action
+    type: string
+    default: canary_v1
+    values:
+      - rolling_update
+      - canary_v1
+      - canary_v2
+
+
+  # Test
+  - name: deployToTstDcr
+    displayName: 'Deploy to TST - DCR'
+    type: boolean
+    default: 'false'
+  - name: deployToTstWpr
+    displayName: 'Deploy to TST - WPR'
+    type: boolean
+    default: 'false'
+  # Accp
+  - name: deployToAccDcr
+    displayName: 'Deploy to ACC - DCR'
+    type: boolean
+    default: 'true'
+  - name: deployToAccWpr
+    displayName: 'Deploy to ACC - WPR'
+    type: boolean
+    default: 'true'
+  # Prd
+  - name: deployToPrdDcr
+    displayName: 'Deploy to PRD - DCR (ACC and change number are required)'
+    type: boolean
+    default: 'false'
+  - name: deployToPrdWpr
+    displayName: 'Deploy to PRD - WPR (ACC and change number are required)'
+    type: boolean
+    default: 'false'
+
+  # this parameter defines the number of replicas to be used with the rescale option
+  - name: replicas
+    displayName: 'Number of replicas to scale to (used with rescale action)'
+    type: string
+    default: '2'
+    values:
+      - '0'
+      - '1'
+      - '2'
+      - '3'
+      - '4'
+      - '5'
+      - '6'
+      - '7'
+      - '8'
+      - '9'
+      - '10'
+
+  #- { name: manageApplication,    type: boolean, default: true,   displayName: 'manageApplication: Used to perform actions on Application components'}
+  #- { name: manageAutocert,       type: boolean, default: true,   displayName: 'manageAutocert: Used to perform actions on Autocert components'}
+  #- { name: manageAutoscaling,    type: boolean, default: false,  displayName: 'manageAutoscaling: Used to perform actions on Application Autoscaling (HPA)'}
+  #- { name: manageMonitoring,     type: boolean, default: true,   displayName: 'manageMonitoring: Used to perform actions on Monitoring components (ServiceMonitor, Prometheus)'}
+  #- { name: manageMaintenance,    type: boolean, default: false,  displayName: 'manageMaintenance: Used to perform actions on Maintenance components (CronJobs)'}
+  #- { name: manageCommonServices, type: boolean, default: false,  displayName: 'manageCommonServices; Used to perform actions on common services objects (QuotaAutoscaler, Network policy)'}
+
+stages:
+  - ${{ if or( eq(parameters.action, 'build'), eq(parameters.action, 'deploy') ) }}:
+      - template: api/build-app-container/template.yml@tp
+        parameters:
+          purposeID: "${{ variables['purposeId'] }}"
+          appName: "${{ variables['applicationName'] }}"
+          incomingFeed: "${{ variables.incomingFeed }}"
+          targetBinaryDirectory: "${{ variables.webModuleName }}/target/"
+          targetConfigurationDirectory: "${{ variables.confModuleName }}/target/"
+          sourceACR: 'p02670-touchpoint-acr-read'
+          sourceRepository: 'p02670touchpoint.azurecr.io'
+          targetACR: "${{ variables.targetACR }}"
+          targetRepository: "${{ variables.targetRepository }}"
+          prismaAzureSC: "${{ variables.prismaAzureSC }}"
+          whitelist: ${{ variables.prismaWhitelist }}
+          # check base images here: https://theforge.ing.net/product/45120/documentation/latest/explanation/touchpoint-base-images/app-base-images.html
+          dockerImageVersion: release.ww.bi.6.0.1/standalone-java/rhel9-micro/openjdk21
+          enforcedJdkVersion: 21
+          projectName: "${{ variables['purposeId'] }}-${{ variables['applicationName'] }}"
+          checkmarxSC: 'P00990-CheckmarxOne-SVC'
+          integrationsReference: 'kr-int'
+          integrationsParameters:
+            dockerLoginParameters:
+              useFederatedServiceConnection: true
+            containerScanningParameters:
+              useFederatedServiceConnection: true
+
+  - ${{ if and(or(eq(parameters.deployToAccDcr, true), eq(parameters.deployToAccWpr, true), eq(parameters.deployToPrdDcr, true), eq(parameters.deployToPrdWpr, true)) , eq(variables['Build.SourceBranch'], 'refs/heads/main'), ne(parameters.changeNumber, 'none')) }}:
+      - template: /api/create-pipeline-tag/template.yml@tp
+        parameters:
+          changeId: ${{ parameters.changeNumber}}
+
+  - ${{ if not(eq(parameters.action, 'build')) }}:
+      - template: api/release-app/template.yml@tp
+        parameters:
+          action: '${{ parameters.action }}'
+          deploymentStrategy: '${{ parameters.deploymentStrategy }}'
+          purposeId: "${{ variables['purposeId'] }}"
+          appName: "${{ variables['applicationName'] }}"
+          squad: "${{ variables['squad'] }}"
+          integrationsReference: 'kr-int'
+          integrationsParameters:
+            deployParameters:
+              useFederatedServiceConnection: true
+              acrRegistry: "${{ variables['targetRepository'] }}"
+            dockerLoginParameters:
+              useFederatedServiceConnection: true
+          deployTimeout: '15m'
+          secretManagementTool: 'azureVault'
+          certificateStoreType: 'pkcs12'
+          ${{ if ne(parameters.specific_build, 'none') }}:
+            buildId: '${{ parameters.specific_build }}'
+          envProp:
+            - ${{ if parameters.deployToTstDcr }}:
+                - {
+                  envType: 'tst',
+                  envDcr: 'dcr',
+                  scalingReplicas: '${{ parameters.replicas }}',
+                  serviceConnection: "${{ variables['serviceConnection.tst.dcr'] }}",
+                  deployConfidence: 'false',
+                  secretManagementProp: {
+                    azureVault: {
+                      azureSubscription: "${{ variables['azureSubscriptionNonProd'] }}",
+                      azureKeyVault: "${{ variables['azureKeyVault-tst'] }}"
+                    }
+                  }
+                }
+            - ${{ if parameters.deployToTstWpr }}:
+                - {
+                  envType: 'tst',
+                  envDcr: 'wpr',
+                  scalingReplicas: '${{ parameters.replicas }}',
+                  serviceConnection: "${{ variables['serviceConnection.tst.wpr'] }}",
+                  deployConfidence: 'false',
+                  secretManagementProp: {
+                    azureVault: {
+                      azureSubscription: "${{ variables['azureSubscriptionNonProd'] }}",
+                      azureKeyVault: "${{ variables['azureKeyVault-tst'] }}"
+                    }
+                  }
+                }
+            - ${{ if parameters.deployToAccDcr }}:
+                - {
+                  envType: 'acc',
+                  envDcr: 'dcr',
+                  scalingReplicas: '${{ parameters.replicas }}',
+                  serviceConnection: "${{ variables['serviceConnection.acc.dcr'] }}",
+                  deployConfidence: 'false',
+                  secretManagementProp: {
+                    azureVault: {
+                      azureSubscription: "${{ variables['azureSubscriptionNonProd'] }}",
+                      azureKeyVault: "${{ variables['azureKeyVault-acc'] }}"
+                    }
+                  }
+                }
+            - ${{ if parameters.deployToAccWpr }}:
+                - {
+                  envType: 'acc',
+                  envDcr: 'wpr',
+                  scalingReplicas: '${{ parameters.replicas }}',
+                  serviceConnection: "${{ variables['serviceConnection.acc.wpr'] }}",
+                  deployConfidence: 'false',
+                  secretManagementProp: {
+                    azureVault: {
+                      azureSubscription: "${{ variables['azureSubscriptionNonProd'] }}",
+                      azureKeyVault: "${{ variables['azureKeyVault-acc'] }}"
+                    }
+                  }
+                }
+            - ${{ if and( parameters.deployToPrdDcr, ne(parameters.changeNumber, 'none') ) }}:
+                - {
+                  envType: 'prd',
+                  envDcr: 'dcr',
+                  scalingReplicas: '${{ parameters.replicas }}',
+                  serviceConnection: "${{ variables['serviceConnection.prd.dcr'] }}",
+                  deployConfidence: true,
+                  serviceNowChangeID: '${{ parameters.changeNumber }}',
+                  secretManagementProp: {
+                    azureVault: {
+                      azureSubscription: "${{ variables['azureSubscriptionProd'] }}",
+                      azureKeyVault: "${{ variables['azureKeyVault-prd'] }}"
+                    }
+                  }
+                }
+            - ${{ if and( parameters.deployToPrdWpr, ne(parameters.changeNumber, 'none') ) }}:
+                - {
+                  envType: 'prd',
+                  envDcr: 'wpr',
+                  scalingReplicas: '${{ parameters.replicas }}',
+                  serviceConnection: "${{ variables['serviceConnection.prd.wpr'] }}",
+                  deployConfidence: true,
+                  serviceNowChangeID: '${{ parameters.changeNumber }}',
+                  secretManagementProp: {
+                    azureVault: {
+                      azureSubscription: "${{ variables['azureSubscriptionProd'] }}",
+                      azureKeyVault: "${{ variables['azureKeyVault-prd'] }}"
+                    }
+                  }
+                }
+
+  - stage:
+    displayName: 'Add Tag: ${{ parameters.changeNumber }}'
+    condition: not(eq('${{ parameters.changeNumber }}', 'none'))
+    jobs:
+      - job:
+        displayName: 'Add the change number as tag to the pipeline.'
+        pool:
+          vmImage: 'ubuntu-latest'
+        steps:
+          - task: tagBuildOrRelease@0
+            inputs:
+              type: 'Build'
+              tags: '${{ parameters.changeNumber }}'
+...
